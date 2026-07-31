@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Math Runner 3D - เกมวิ่งคณิตศาสตร์ 3 มิติ</title>
+    <!-- Google Fonts for Thai and English UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800;900&family=Prompt:wght@400;600;800&display=swap" rel="stylesheet">
+    <!-- Three.js Library via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+            touch-action: manipulation;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050b14;
+            font-family: 'Kanit', 'Prompt', sans-serif;
+            color: #ffffff;
+        }
+
+        /* 3D Canvas Container */
+        #gameContainer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI HUD Overlay Layer */
+        #gameHud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        /* Player Info (Top Left) */
+        #playerInfo {
+            position: fixed;
+            top: max(16px, env(safe-area-inset-top));
+            left: max(16px, env(safe-area-inset-left));
+            z-index: 1050;
+            background: rgba(10, 20, 45, 0.75);
+            backdrop-filter: blur(8px);
+            padding: 10px 18px;
+            border-radius: 14px;
+            border: 1px solid rgba(100, 220, 255, 0.4);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            pointer-events: auto;
+        }
+
+        #playerName {
+            font-size: 14px;
+            color: #8ed6ff;
+            font-weight: 600;
+        }
+
+        #scoreDisplay {
+            font-size: 22px;
+            font-weight: 800;
+            color: #00ffcc;
+            text-shadow: 0 0 10px rgba(0, 255, 204, 0.5);
+        }
+
+        /* Game Info (Top Right) */
+        #gameInfo {
+            position: fixed;
+            top: max(16px, env(safe-area-inset-top));
+            right: max(16px, env(safe-area-inset-right));
+            z-index: 1050;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        #questionCounter {
+            background: rgba(10, 20, 45, 0.75);
+            backdrop-filter: blur(8px);
+            padding: 10px 16px;
+            border-radius: 14px;
+            border: 1px solid rgba(100, 220, 255, 0.4);
+            font-size: 18px;
+            font-weight: 800;
+            color: #ffd700;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Sound Button (Top Right Specs) */
+        .sound-button {
+            position: relative;
+            z-index: 1100;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            cursor: pointer;
+            background: rgba(10, 20, 45, 0.85);
+            backdrop-filter: blur(8px);
+            border: 2px solid rgba(100, 220, 255, 0.6);
+            color: #ffffff;
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 15px rgba(0, 180, 255, 0.4);
+            transition: transform 0.2s, background-color 0.2s;
+            pointer-events: auto;
+        }
+
+        .sound-button:active {
+            transform: scale(0.92);
+        }
+
+        /* Question Box Panel (HUD Specs) */
+        .question-panel {
+            position: fixed;
+            top: max(16px, env(safe-area-inset-top));
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            width: fit-content;
+            min-width: 280px;
+            max-width: 85vw;
+            padding: 14px 32px;
+            text-align: center;
+            border-radius: 20px;
+            background: rgba(10, 20, 50, 0.86);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(100, 220, 255, 0.8);
+            box-shadow: 0 0 24px rgba(80, 200, 255, 0.45);
+            pointer-events: none;
+        }
+
+        .question-text {
+            margin: 0;
+            font-size: clamp(32px, 6vw, 64px);
+            font-weight: 900;
+            line-height: 1.1;
+            color: #ffffff;
+            white-space: nowrap;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9), 0 0 12px rgba(80, 200, 255, 0.8);
+        }
+
+        /* Progress Bar (Bottom HUD) */
+        #progressContainer {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(80vw, 500px);
+            height: 12px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 10px;
+            border: 1px solid rgba(100, 220, 255, 0.4);
+            overflow: hidden;
+            z-index: 1000;
+            pointer-events: none;
+        }
+
+        #progressBar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #00d2ff, #00ff88);
+            border-radius: 10px;
+            transition: width 0.3s ease-out;
+            box-shadow: 0 0 10px #00ff88;
+        }
+
+        /* Feedback Popup Toast */
+        #feedbackOverlay {
+            position: fixed;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            z-index: 1200;
+            padding: 16px 36px;
+            border-radius: 20px;
+            font-size: clamp(24px, 5vw, 42px);
+            font-weight: 900;
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        #feedbackOverlay.correct {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+            background: rgba(0, 200, 100, 0.92);
+            border: 3px solid #7effca;
+            color: #ffffff;
+            box-shadow: 0 0 30px rgba(0, 255, 150, 0.8);
+        }
+
+        #feedbackOverlay.wrong {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+            background: rgba(220, 30, 60, 0.92);
+            border: 3px solid #ff99aa;
+            color: #ffffff;
+            box-shadow: 0 0 30px rgba(255, 50, 80, 0.8);
+        }
+
+        /* On-Screen Touch Controls for Mobile */
+        #touchControls {
+            position: fixed;
+            bottom: 45px;
+            left: 0;
+            width: 100%;
+            padding: 0 24px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 1050;
+            pointer-events: none;
+        }
+
+        .touch-btn {
+            width: 72px;
+            height: 72px;
+            min-width: 48px;
+            min-height: 48px;
+            border-radius: 50%;
+            background: rgba(10, 30, 70, 0.7);
+            border: 2px solid rgba(0, 220, 255, 0.6);
+            color: #ffffff;
+            font-size: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(6px);
+            pointer-events: auto;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+            transition: background-color 0.1s, transform 0.1s;
+        }
+
+        .touch-btn:active {
+            background: rgba(0, 180, 255, 0.6);
+            transform: scale(0.92);
+        }
+
+        /* Modal Overlay Screens (Start & End Screens) */
+        .screen-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2000;
+            background: rgba(4, 10, 25, 0.88);
+            backdrop-filter: blur(14px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .modal-card {
+            background: rgba(15, 28, 58, 0.9);
+            border: 2px solid rgba(80, 200, 255, 0.5);
+            box-shadow: 0 0 40px rgba(0, 150, 255, 0.3);
+            border-radius: 28px;
+            padding: 32px 28px;
+            max-width: 520px;
+            width: 92%;
+            text-align: center;
+            position: relative;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .game-title {
+            font-size: clamp(32px, 8vw, 48px);
+            font-weight: 900;
+            background: linear-gradient(135deg, #00f0ff, #7000ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(0, 240, 255, 0.3);
+            margin-bottom: 8px;
+        }
+
+        .game-subtitle {
+            font-size: 15px;
+            color: #b0d8ff;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        /* Forms & Buttons */
+        .input-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .input-label {
+            font-size: 14px;
+            color: #8ed6ff;
+            margin-bottom: 6px;
+            display: block;
+            font-weight: 600;
+        }
+
+        .text-input {
+            width: 100%;
+            padding: 14px 18px;
+            border-radius: 14px;
+            border: 2px solid rgba(80, 200, 255, 0.4);
+            background: rgba(5, 14, 35, 0.8);
+            color: #ffffff;
+            font-size: 18px;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .text-input:focus {
+            border-color: #00f0ff;
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.4);
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 16px 24px;
+            border-radius: 16px;
+            border: none;
+            background: linear-gradient(135deg, #00d2ff, #0055ff);
+            color: #ffffff;
+            font-size: 20px;
+            font-weight: 800;
+            font-family: inherit;
+            cursor: pointer;
+            box-shadow: 0 8px 25px rgba(0, 150, 255, 0.4);
+            transition: transform 0.15s, box-shadow 0.15s, background 0.2s;
+            margin-bottom: 12px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 30px rgba(0, 180, 255, 0.6);
+        }
+
+        .btn-primary:active {
+            transform: translateY(1px);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #d0e5ff;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Controls Hint */
+        .controls-hint {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            padding: 10px 14px;
+            font-size: 13px;
+            color: #90b8e0;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-around;
+        }
+
+        /* Leaderboard Table */
+        .leaderboard-box {
+            background: rgba(5, 14, 35, 0.6);
+            border-radius: 16px;
+            padding: 14px;
+            margin-top: 16px;
+            border: 1px solid rgba(80, 200, 255, 0.2);
+            max-height: 180px;
+            overflow-y: auto;
+        }
+
+        .leaderboard-title {
+            font-size: 15px;
+            font-weight: 800;
+            color: #ffd700;
+            margin-bottom: 10px;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .leaderboard-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            text-align: left;
+        }
+
+        .leaderboard-table th {
+            color: #70a0d0;
+            padding-bottom: 6px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .leaderboard-table td {
+            padding: 6px 0;
+            color: #e0f0ff;
+        }
+
+        .rank-1 { color: #ffd700; font-weight: 800; }
+        .rank-2 { color: #c0c0c0; font-weight: 800; }
+        .rank-3 { color: #cd7f32; font-weight: 800; }
+
+        /* Responsive CSS Rules for Mobile Displays */
+        @media (max-width: 600px) {
+            .question-panel {
+                top: max(12px, env(safe-area-inset-top));
+                max-width: calc(100vw - 100px);
+                min-width: 0;
+                padding: 10px 18px;
+            }
+
+            .question-text {
+                font-size: clamp(28px, 8.5vw, 42px);
+            }
+
+            .sound-button {
+                width: 44px;
+                height: 44px;
+                font-size: 18px;
+            }
+
+            #playerInfo {
+                padding: 6px 12px;
+                top: calc(max(12px, env(safe-area-inset-top)) + 65px);
+                left: 12px;
+            }
+
+            #playerName { font-size: 12px; }
+            #scoreDisplay { font-size: 18px; }
+
+            #gameInfo {
+                top: calc(max(12px, env(safe-area-inset-top)) + 65px);
+                right: 12px;
+            }
+
+            #questionCounter {
+                padding: 6px 12px;
+                font-size: 15px;
+            }
+
+            .modal-card {
+                padding: 24px 18px;
+            }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D WebGL Canvas Container -->
+    <div id="gameContainer">
+        <canvas id="threeCanvas"></canvas>
+    </div>
+
+    <!-- Game HUD Layer -->
+    <div id="gameHud">
+        <!-- Player Info (Top Left) -->
+        <div id="playerInfo">
+            <div id="playerName">ผู้เล่น: -</div>
+            <div id="scoreDisplay">คะแนน: 0</div>
+        </div>
+
+        <!-- Math Question Box (Center Top HUD) -->
+        <div id="questionPanel" class="question-panel">
+            <div id="questionText" class="question-text">
+                7 × 4 = ?
+            </div>
+        </div>
+
+        <!-- Game Controls & Info (Top Right) -->
+        <div id="gameInfo">
+            <div id="questionCounter">ข้อ 1/20</div>
+            <button id="soundButton" class="sound-button" aria-label="เปิดหรือปิดเสียง">
+                🔊
+            </button>
+        </div>
+
+        <!-- Realtime Progress Bar -->
+        <div id="progressContainer">
+            <div id="progressBar"></div>
+        </div>
+    </div>
+
+    <!-- Screen Flash / Answer Feedback Toast -->
+    <div id="feedbackOverlay">ถูกต้อง!</div>
+
+    <!-- On-screen Touch Controls for Mobile/Tablet -->
+    <div id="touchControls">
+        <button id="btnLeft" class="touch-btn" aria-label="ย้ายไปซ้าย">◀</button>
+        <button id="btnRight" class="touch-btn" aria-label="ย้ายไปขวา">▶</button>
+    </div>
+
+    <!-- Start Screen Modal -->
+    <div id="startScreen" class="screen-overlay">
+        <div class="modal-card">
+            <h1 class="game-title">Math Runner 3D</h1>
+            <p class="game-subtitle">เลือกเลนให้ถูก วิ่งชนคำตอบ และพิชิตโจทย์คณิตศาสตร์ให้ครบ 20 ข้อ</p>
+
+            <div class="input-group">
+                <label class="input-label" for="playerInput">กรุณากรอกชื่อผู้เล่น:</label>
+                <input type="text" id="playerInput" class="text-input" placeholder="พิมพ์ชื่อของคุณที่นี่..." maxlength="15" autocomplete="off">
+            </div>
+
+            <div class="controls-hint">
+                <span>💻 ปุ่ม ← → ในคีย์บอร์ด</span>
+                <span>📱 ปุ่มกด หรือปัดนิ้ว</span>
+            </div>
+
+            <button id="btnStartGame" class="btn-primary">🚀 เริ่มเล่นเกมเลย</button>
+
+            <!-- Leaderboard Box -->
+            <div class="leaderboard-box">
+                <div class="leaderboard-title">🏆 ตารางอันดับสูงสุด (Top 10)</div>
+                <table class="leaderboard-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>ชื่อผู้เล่น</th>
+                            <th>คะแนน</th>
+                            <th>ตอบถูก</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboardBody">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Screen Modal -->
+    <div id="gameOverScreen" class="screen-overlay hidden">
+        <div class="modal-card">
+            <h1 class="game-title">🎉 จบเกม!</h1>
+            <p id="endPlayerName" style="color: #8ed6ff; font-weight: 600; margin-bottom: 4px;"></p>
+            <div id="finalScore" style="font-size: 38px; font-weight: 900; color: #00ffcc; margin-bottom: 12px; text-shadow: 0 0 15px rgba(0, 255, 204, 0.4);">
+                คะแนนรวม: 0
+            </div>
+
+            <div style="background: rgba(5, 14, 35, 0.6); padding: 14px; border-radius: 16px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.1); font-size: 15px; color: #e0f0ff; line-height: 1.8;">
+                <div>ตอบถูกทั้งหมด: <span id="statCorrect" style="color:#00ff88; font-weight:800;">0</span> / 20 ข้อ</div>
+                <div>ตอบผิดทั้งหมด: <span id="statWrong" style="color:#ff4466; font-weight:800;">0</span> ข้อ</div>
+                <div>อันดับสถิติของคุณ: <span id="statRank" style="color:#ffd700; font-weight:800;">-</span></div>
+            </div>
+
+            <p id="motivationText" style="font-size: 16px; color: #ffe600; font-weight: 600; margin-bottom: 24px; min-height: 48px;"></p>
+
+            <button id="btnPlayAgain" class="btn-primary">🔄 เล่นอีกครั้ง</button>
+            <button id="btnMainMenu" class="btn-primary btn-secondary">🏠 กลับหน้าแรก</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ====================================================================
+         * MATH RUNNER 3D - MAIN GAME SCRIPT
+         * ====================================================================
+         * Easily configurable by teachers via GAME_CONFIG object below.
+         */
+
+        // Editable Game Configuration
+        const GAME_CONFIG = {
+            totalQuestions: 20,          // จำนวนข้อทั้งหมด
+            correctScore: 1,              // คะแนนเมื่อตอบถูก
+            wrongScore: -1,             // คะแนนเมื่อตอบผิด
+            lanePositions: [-3, 0, 3],    // ตำแหน่ง X ของทั้ง 3 เลน
+            answerSpeed: 14,              // ความเร็วในการเคลื่อนที่ของกล่องคำตอบ
+            nextQuestionDelay: 1000,      // หน่วงเวลาขึ้นข้อใหม่ (มิลลิวินาที)
+            defaultOperation: "multiplication", // ชนิดโจทย์ตั้งต้น: "multiplication", "addition", "subtraction", "division"
+            multiplicationMin: 2,         // แม่สูตรคูณต่ำสุด
+            multiplicationMax: 12,        // แม่สูตรคูณสูงสุด
+            leaderboardLimit: 10,         // จำนวนอันดับแสดงผล
+            storedScoreLimit: 50          // จำนวนข้อมูลสูงสุดใน localStorage
+        };
+
+        // Web Audio API Audio Synthesizer (No external audio assets needed)
+        class SoundSystem {
+            constructor() {
+                this.ctx = null;
+                this.isMuted = false;
+                this.loadMuteState();
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            loadMuteState() {
+                const saved = localStorage.getItem('mathRunner3DMute');
+                this.isMuted = saved === 'true';
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                localStorage.setItem('mathRunner3DMute', this.isMuted);
+                return this.isMuted;
+            }
+
+            playTone(freq, type, duration, gainVal = 0.15) {
+                if (this.isMuted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(gainVal, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {
+                    // Ignore audio context errors
+                }
+            }
+
+            playClick() {
+                this.playTone(800, 'sine', 0.05, 0.1);
+            }
+
+            playStart() {
+                if (this.isMuted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                [261.63, 329.63, 392.00, 523.25].forEach((freq, idx) => {
+                    setTimeout(() => this.playTone(freq, 'triangle', 0.15, 0.2), idx * 80);
+                });
+            }
+
+            playCorrect() {
+                if (this.isMuted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                this.playTone(523.25, 'sine', 0.12, 0.2); // C5
+                setTimeout(() => this.playTone(659.25, 'sine', 0.12, 0.2), 80); // E5
+                setTimeout(() => this.playTone(783.99, 'sine', 0.25, 0.25), 160); // G5
+            }
+
+            playWrong() {
+                if (this.isMuted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(180, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(80, this.ctx.currentTime + 0.3);
+                    gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.3);
+                } catch (e) {}
+            }
+
+            playGameOver() {
+                if (this.isMuted || !this.ctx) return;
+                [400, 500, 600, 800].forEach((freq, i) => {
+                    setTimeout(() => this.playTone(freq, 'sine', 0.2, 0.2), i * 120);
+                });
+            }
+        }
+
+        const soundManager = new SoundSystem();
+
+        // Game State Engine
+        const GAME_STATES = {
+            START_SCREEN: 'START_SCREEN',
+            PLAYING: 'PLAYING',
+            QUESTION_RESULT: 'QUESTION_RESULT',
+            GAME_OVER: 'GAME_OVER'
+        };
+
+        class MathEngine {
+            constructor() {
+                this.history = [];
+            }
+
+            reset() {
+                this.history = [];
+            }
+
+            generateQuestion(operation = GAME_CONFIG.defaultOperation) {
+                let num1, num2, answer, questionText;
+                let key = '';
+
+                do {
+                    if (operation === 'multiplication') {
+                        num1 = Math.floor(Math.random() * (GAME_CONFIG.multiplicationMax - GAME_CONFIG.multiplicationMin + 1)) + GAME_CONFIG.multiplicationMin;
+                        num2 = Math.floor(Math.random() * (GAME_CONFIG.multiplicationMax - GAME_CONFIG.multiplicationMin + 1)) + GAME_CONFIG.multiplicationMin;
+                        answer = num1 * num2;
+                        questionText = `${num1} × ${num2} = ?`;
+                    } else if (operation === 'addition') {
+                        num1 = Math.floor(Math.random() * 40) + 5;
+                        num2 = Math.floor(Math.random() * 40) + 5;
+                        answer = num1 + num2;
+                        questionText = `${num1} + ${num2} = ?`;
+                    } else if (operation === 'subtraction') {
+                        num2 = Math.floor(Math.random() * 30) + 5;
+                        num1 = num2 + Math.floor(Math.random() * 30) + 5;
+                        answer = num1 - num2;
+                        questionText = `${num1} - ${num2} = ?`;
+                    } else if (operation === 'division') {
+                        num2 = Math.floor(Math.random() * 10) + 2;
+                        answer = Math.floor(Math.random() * 10) + 2;
+                        num1 = num2 * answer;
+                        questionText = `${num1} ÷ ${num2} = ?`;
+                    }
+                    key = `${questionText}`;
+                } while (this.history.includes(key) && this.history.length < 50);
+
+                this.history.push(key);
+
+                // Generate 2 plausibly wrong answers
+                const distractors = new Set();
+                while (distractors.size < 2) {
+                    let offset = (Math.floor(Math.random() * 5) + 1) * (Math.random() > 0.5 ? 1 : -1);
+                    if (operation === 'multiplication' && Math.random() > 0.5) {
+                        offset = num1 * (Math.random() > 0.5 ? 1 : -1); // Common math error
+                    }
+                    let wrong = answer + offset;
+                    if (wrong !== answer && wrong > 0) {
+                        distractors.add(wrong);
+                    }
+                }
+
+                const optionsArr = Array.from(distractors);
+                const correctLane = Math.floor(Math.random() * 3); // 0, 1, or 2
+
+                const lanes = [null, null, null];
+                lanes[correctLane] = answer;
+
+                let optIdx = 0;
+                for (let i = 0; i < 3; i++) {
+                    if (lanes[i] === null) {
+                        lanes[i] = optionsArr[optIdx++];
+                    }
+                }
+
+                return {
+                    text: questionText,
+                    correctAnswer: answer,
+                    correctLane: correctLane,
+                    lanes: lanes
+                };
+            }
+        }
+
+        // Three.js 3D World Manager
+        class World3D {
+            constructor(canvas) {
+                this.canvas = canvas;
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.playerMesh = null;
+                this.roadMesh = null;
+                this.laneMarkers = [];
+                this.buildings = [];
+                this.answerCubes = [];
+
+                this.targetLane = 1; // 0: Left, 1: Center, 2: Right
+                this.currentX = 0;
+
+                this.init();
+            }
+
+            init() {
+                // Scene setup with Fog
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x050b18);
+                this.scene.fog = new THREE.FogExp2(0x050b18, 0.022);
+
+                // Camera setup
+                this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+                this.camera.position.set(0, 3.8, 6.5);
+                this.camera.lookAt(0, 1.2, -12);
+
+                // Renderer setup
+                this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: false });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+                // Lighting
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+                this.scene.add(ambientLight);
+
+                const dirLight = new THREE.DirectionalLight(0x70c0ff, 1.2);
+                dirLight.position.set(10, 20, 10);
+                dirLight.castShadow = true;
+                dirLight.shadow.mapSize.width = 1024;
+                dirLight.shadow.mapSize.height = 1024;
+                this.scene.add(dirLight);
+
+                // Create Environment
+                this.createRoad();
+                this.createPlayer();
+                this.createCityBuildings();
+            }
+
+            createRoad() {
+                // Road Plane (Width: 10, Length: 200)
+                const roadGeo = new THREE.PlaneGeometry(10, 200);
+                const roadMat = new THREE.MeshStandardMaterial({
+                    color: 0x0a1428,
+                    roughness: 0.4,
+                    metalness: 0.2
+                });
+                this.roadMesh = new THREE.Mesh(roadGeo, roadMat);
+                this.roadMesh.rotation.x = -Math.PI / 2;
+                this.roadMesh.position.z = -80;
+                this.roadMesh.receiveShadow = true;
+                this.scene.add(this.roadMesh);
+
+                // Lane Marker Lines
+                const markerGeo = new THREE.PlaneGeometry(0.18, 4);
+                const markerMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+
+                for (let z = 10; z > -180; z -= 10) {
+                    [-1.5, 1.5].forEach(x => {
+                        const marker = new THREE.Mesh(markerGeo, markerMat);
+                        marker.rotation.x = -Math.PI / 2;
+                        marker.position.set(x, 0.02, z);
+                        this.scene.add(marker);
+                        this.laneMarkers.push(marker);
+                    });
+                }
+            }
+
+            createPlayer() {
+                // Blue Glowing Cube Player
+                const geo = new THREE.BoxGeometry(1.2, 1.2, 1.2);
+                const mat = new THREE.MeshStandardMaterial({
+                    color: 0x0077ff,
+                    emissive: 0x002266,
+                    roughness: 0.2,
+                    metalness: 0.8
+                });
+                this.playerMesh = new THREE.Mesh(geo, mat);
+                this.playerMesh.position.set(GAME_CONFIG.lanePositions[1], 0.7, 0);
+                this.playerMesh.castShadow = true;
+
+                // Inner glowing core
+                const innerGeo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
+                const innerMat = new THREE.MeshBasicMaterial({ color: 0x00ffff, wireframe: true });
+                const innerMesh = new THREE.Mesh(innerGeo, innerMat);
+                this.playerMesh.add(innerMesh);
+
+                this.scene.add(this.playerMesh);
+            }
+
+            createCityBuildings() {
+                // Low poly futuristic buildings on sides
+                const buildingMat = new THREE.MeshStandardMaterial({
+                    color: 0x0c1b33,
+                    roughness: 0.7,
+                    metalness: 0.1
+                });
+
+                for (let z = 10; z > -180; z -= 15) {
+                    [-12, 12].forEach(x => {
+                        const height = 10 + Math.random() * 25;
+                        const width = 4 + Math.random() * 4;
+                        const geo = new THREE.BoxGeometry(width, height, width);
+                        const building = new THREE.Mesh(geo, buildingMat);
+                        building.position.set(x + (Math.random() * 2 - 1), height / 2, z);
+                        building.castShadow = true;
+                        this.scene.add(building);
+                        this.buildings.push(building);
+                    });
+                }
+            }
+
+            createNumberTexture(number, colorHex) {
+                // Dynamic Canvas Texture for Number Cubes
+                const canvas = document.createElement('canvas');
+                canvas.width = 256;
+                canvas.height = 256;
+                const ctx = canvas.getContext('2d');
+
+                // Background
+                ctx.fillStyle = colorHex;
+                ctx.fillRect(0, 0, 256, 256);
+
+                // Glowing Border
+                ctx.lineWidth = 16;
+                ctx.strokeStyle = '#ffffff';
+                ctx.strokeRect(8, 8, 240, 240);
+
+                // Text
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 110px Kanit, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.shadowColor = 'rgba(0,0,0,0.8)';
+                ctx.shadowBlur = 12;
+                ctx.fillText(number.toString(), 128, 128);
+
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.needsUpdate = true;
+                return texture;
+            }
+
+            spawnAnswerCubes(lanesValues) {
+                this.clearAnswerCubes();
+
+                const colors = ['#ff2a6d', '#05d9e8', '#ffb703']; // Distinct lane colors
+
+                for (let i = 0; i < 3; i++) {
+                    const numberVal = lanesValues[i];
+                    const texture = this.createNumberTexture(numberVal, colors[i]);
+
+                    const mat = new THREE.MeshStandardMaterial({
+                        map: texture,
+                        roughness: 0.3,
+                        metalness: 0.2
+                    });
+
+                    const geo = new THREE.BoxGeometry(1.8, 1.8, 1.8);
+                    const cube = new THREE.Mesh(geo, mat);
+                    cube.position.set(GAME_CONFIG.lanePositions[i], 1.0, -70); // Far distance z
+                    cube.castShadow = true;
+                    cube.userData = { laneIndex: i, value: numberVal };
+
+                    this.scene.add(cube);
+                    this.answerCubes.push(cube);
+                }
+            }
+
+            clearAnswerCubes() {
+                this.answerCubes.forEach(cube => {
+                    this.scene.remove(cube);
+                    if (cube.geometry) cube.geometry.dispose();
+                    if (cube.material) {
+                        if (cube.material.map) cube.material.map.dispose();
+                        cube.material.dispose();
+                    }
+                });
+                this.answerCubes = [];
+            }
+
+            setPlayerLane(laneIdx) {
+                if (laneIdx >= 0 && laneIdx <= 2) {
+                    this.targetLane = laneIdx;
+                }
+            }
+
+            update(delta, gameSpeed) {
+                // Smooth Player Lane Movement (Lerp)
+                const targetX = GAME_CONFIG.lanePositions[this.targetLane];
+                this.currentX += (targetX - this.currentX) * 12 * delta;
+                this.playerMesh.position.x = this.currentX;
+
+                // Subtle Bobbing & Tilt Runner Animation
+                const time = Date.now() * 0.008;
+                this.playerMesh.position.y = 0.7 + Math.sin(time) * 0.08;
+                const tilt = (targetX - this.currentX) * -0.15;
+                this.playerMesh.rotation.z = tilt;
+                this.playerMesh.rotation.x = Math.sin(time * 0.5) * 0.05;
+
+                // Smooth Camera Follow
+                this.camera.position.x = this.currentX * 0.25;
+
+                // Scroll Lane Markers
+                this.laneMarkers.forEach(marker => {
+                    marker.position.z += gameSpeed * delta;
+                    if (marker.position.z > 10) {
+                        marker.position.z -= 190;
+                    }
+                });
+
+                // Scroll Answer Cubes
+                this.answerCubes.forEach(cube => {
+                    cube.position.z += gameSpeed * delta;
+                    cube.rotation.y += 0.5 * delta; // Gentle spin
+                });
+            }
+
+            onResize() {
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        }
+
+        // Leaderboard Manager
+        class LeaderboardManager {
+            constructor() {
+                this.storageKey = 'mathRunner3DLeaderboard';
+            }
+
+            getScores() {
+                try {
+                    const data = localStorage.getItem(this.storageKey);
+                    return data ? JSON.parse(data) : [];
+                } catch (e) {
+                    console.error("Error reading leaderboard:", e);
+                    return [];
+                }
+            }
+
+            saveScore(name, score, correct, wrong) {
+                if (!name || name.trim() === '') return;
+                const scores = this.getScores();
+
+                const newEntry = {
+                    name: name.trim(),
+                    score: score,
+                    correct: correct,
+                    wrong: wrong,
+                    playedAt: new Date().toISOString()
+                };
+
+                scores.push(newEntry);
+
+                // Sort: Score Desc -> Correct Desc -> Oldest First
+                scores.sort((a, b) => {
+                    if (b.score !== a.score) return b.score - a.score;
+                    return b.correct - a.correct;
+                });
+
+                const trimmedScores = scores.slice(0, GAME_CONFIG.storedScoreLimit);
+
+                try {
+                    localStorage.setItem(this.storageKey, JSON.stringify(trimmedScores));
+                } catch (e) {
+                    console.error("Error saving leaderboard:", e);
+                }
+
+                // Return user rank (1-indexed)
+                const rankIdx = trimmedScores.findIndex(item => item === newEntry);
+                return rankIdx >= 0 ? rankIdx + 1 : trimmedScores.length;
+            }
+
+            renderToTable(tbodyEl) {
+                const scores = this.getScores().slice(0, GAME_CONFIG.leaderboardLimit);
+                tbodyEl.innerHTML = '';
+
+                if (scores.length === 0) {
+                    tbodyEl.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#90b0d0;">ยังไม่มีผู้เล่นในตารางอันดับ</td></tr>';
+                    return;
+                }
+
+                scores.forEach((item, index) => {
+                    const tr = document.createElement('tr');
+                    const rankClass = index === 0 ? 'rank-1' : index === 1 ? 'rank-2' : index === 2 ? 'rank-3' : '';
+                    tr.innerHTML = `
+                        <td class="${rankClass}">#${index + 1}</td>
+                        <td>${this.escapeHtml(item.name)}</td>
+                        <td style="font-weight:800; color:#00ffcc;">${item.score}</td>
+                        <td style="color:#00ff88;">${item.correct}</td>
+                    `;
+                    tbodyEl.appendChild(tr);
+                });
+            }
+
+            escapeHtml(str) {
+                return str.replace(/[&<>"']/g, m => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+                })[m]);
+            }
+        }
+
+        // Main Game Controller
+        class GameController {
+            constructor() {
+                this.state = GAME_STATES.START_SCREEN;
+                this.playerName = '';
+                this.score = 0;
+                this.currentQuestionIndex = 0;
+                this.correctCount = 0;
+                this.wrongCount = 0;
+                this.currentQuestion = null;
+                this.isCollisionProcessed = false;
+
+                this.world = new World3D(document.getElementById('threeCanvas'));
+                this.mathEngine = new MathEngine();
+                this.leaderboard = new LeaderboardManager();
+
+                this.clock = new THREE.Clock();
+
+                this.initUI();
+                this.bindControls();
+                this.renderLeaderboard();
+                this.animate();
+            }
+
+            initUI() {
+                this.ui = {
+                    startScreen: document.getElementById('startScreen'),
+                    gameOverScreen: document.getElementById('gameOverScreen'),
+                    playerInput: document.getElementById('playerInput'),
+                    btnStartGame: document.getElementById('btnStartGame'),
+                    btnPlayAgain: document.getElementById('btnPlayAgain'),
+                    btnMainMenu: document.getElementById('btnMainMenu'),
+                    playerNameDisplay: document.getElementById('playerName'),
+                    scoreDisplay: document.getElementById('scoreDisplay'),
+                    questionText: document.getElementById('questionText'),
+                    questionCounter: document.getElementById('questionCounter'),
+                    progressBar: document.getElementById('progressBar'),
+                    soundButton: document.getElementById('soundButton'),
+                    feedbackOverlay: document.getElementById('feedbackOverlay'),
+                    leaderboardBody: document.getElementById('leaderboardBody'),
+                    // Stats
+                    endPlayerName: document.getElementById('endPlayerName'),
+                    finalScore: document.getElementById('finalScore'),
+                    statCorrect: document.getElementById('statCorrect'),
+                    statWrong: document.getElementById('statWrong'),
+                    statRank: document.getElementById('statRank'),
+                    motivationText: document.getElementById('motivationText'),
+                    // Touch
+                    btnLeft: document.getElementById('btnLeft'),
+                    btnRight: document.getElementById('btnRight')
+                };
+
+                // Update sound button UI
+                this.updateSoundButtonUI();
+            }
+
+            renderLeaderboard() {
+                this.leaderboard.renderToTable(this.ui.leaderboardBody);
+            }
+
+            updateSoundButtonUI() {
+                this.ui.soundButton.textContent = soundManager.isMuted ? '🔇' : '🔊';
+            }
+
+            bindControls() {
+                // Keyboard Left / Right
+                window.addEventListener('keydown', (e) => {
+                    if (this.state !== GAME_STATES.PLAYING) return;
+                    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                        this.movePlayerLeft();
+                    } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                        this.movePlayerRight();
+                    }
+                });
+
+                // On-screen Touch Buttons
+                this.ui.btnLeft.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    soundManager.init();
+                    if (this.state === GAME_STATES.PLAYING) this.movePlayerLeft();
+                });
+
+                this.ui.btnRight.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    soundManager.init();
+                    if (this.state === GAME_STATES.PLAYING) this.movePlayerRight();
+                });
+
+                // Touch Swipe Gestures
+                let touchStartX = 0;
+                let touchStartY = 0;
+
+                window.addEventListener('touchstart', (e) => {
+                    touchStartX = e.changedTouches[0].screenX;
+                    touchStartY = e.changedTouches[0].screenY;
+                }, { passive: true });
+
+                window.addEventListener('touchend', (e) => {
+                    if (this.state !== GAME_STATES.PLAYING) return;
+                    const deltaX = e.changedTouches[0].screenX - touchStartX;
+                    const deltaY = e.changedTouches[0].screenY - touchStartY;
+
+                    // horizontal swipe threshold
+                    if (Math.abs(deltaX) > 35 && Math.abs(deltaX) > Math.abs(deltaY)) {
+                        if (deltaX < 0) {
+                            this.movePlayerLeft();
+                        } else {
+                            this.movePlayerRight();
+                        }
+                    }
+                }, { passive: true });
+
+                // UI Button Listeners
+                this.ui.btnStartGame.addEventListener('click', () => this.startGame());
+                this.ui.btnPlayAgain.addEventListener('click', () => this.restartGame());
+                this.ui.btnMainMenu.addEventListener('click', () => this.goToMainMenu());
+
+                this.ui.soundButton.addEventListener('click', () => {
+                    soundManager.init();
+                    const isMuted = soundManager.toggleMute();
+                    this.updateSoundButtonUI();
+                });
+
+                // Window Resize
+                window.addEventListener('resize', () => {
+                    this.world.onResize();
+                });
+            }
+
+            movePlayerLeft() {
+                if (this.world.targetLane > 0) {
+                    this.world.setPlayerLane(this.world.targetLane - 1);
+                    soundManager.playClick();
+                }
+            }
+
+            movePlayerRight() {
+                if (this.world.targetLane < 2) {
+                    this.world.setPlayerLane(this.world.targetLane + 1);
+                    soundManager.playClick();
+                }
+            }
+
+            startGame() {
+                soundManager.init();
+                const name = this.ui.playerInput.value.trim();
+
+                if (!name) {
+                    alert('กรุณากรอกชื่อผู้เล่นก่อนเริ่มเกม');
+                    this.ui.playerInput.focus();
+                    return;
+                }
+
+                this.playerName = name;
+                this.ui.playerNameDisplay.textContent = `ผู้เล่น: ${this.playerName}`;
+                this.ui.startScreen.classList.add('hidden');
+
+                soundManager.playStart();
+                this.resetGameVariables();
+                this.state = GAME_STATES.PLAYING;
+                this.nextQuestion();
+            }
+
+            resetGameVariables() {
+                this.score = 0;
+                this.currentQuestionIndex = 0;
+                this.correctCount = 0;
+                this.wrongCount = 0;
+                this.mathEngine.reset();
+                this.world.setPlayerLane(1);
+                this.updateHUD();
+            }
+
+            nextQuestion() {
+                if (this.currentQuestionIndex >= GAME_CONFIG.totalQuestions) {
+                    this.endGame();
+                    return;
+                }
+
+                this.currentQuestionIndex++;
+                this.isCollisionProcessed = false;
+                this.currentQuestion = this.mathEngine.generateQuestion();
+
+                // Update UI
+                this.ui.questionText.textContent = this.currentQuestion.text;
+                this.ui.questionCounter.textContent = `ข้อ ${this.currentQuestionIndex}/${GAME_CONFIG.totalQuestions}`;
+                this.updateHUD();
+
+                // Spawn 3D Answer Cubes
+                this.world.spawnAnswerCubes(this.currentQuestion.lanes);
+                this.state = GAME_STATES.PLAYING;
+            }
+
+            updateHUD() {
+                this.ui.scoreDisplay.textContent = `คะแนน: ${this.score}`;
+                const progressPercent = ((this.currentQuestionIndex - 1) / GAME_CONFIG.totalQuestions) * 100;
+                this.ui.progressBar.style.width = `${Math.min(100, Math.max(0, progressPercent))}%`;
+            }
+
+            checkCollisions() {
+                if (this.isCollisionProcessed || this.state !== GAME_STATES.PLAYING) return;
+
+                const playerBox = new THREE.Box3().setFromObject(this.world.playerMesh);
+
+                for (let i = 0; i < this.world.answerCubes.length; i++) {
+                    const cube = this.world.answerCubes[i];
+                    const cubeBox = new THREE.Box3().setFromObject(cube);
+
+                    if (playerBox.intersectsBox(cubeBox)) {
+                        this.isCollisionProcessed = true;
+                        this.handleAnswer(cube.userData.value === this.currentQuestion.correctAnswer);
+                        break;
+                    }
+                }
+            }
+
+            handleAnswer(isCorrect) {
+                this.state = GAME_STATES.QUESTION_RESULT;
+
+                if (isCorrect) {
+                    this.score = Math.max(0, this.score + GAME_CONFIG.correctScore);
+                    this.correctCount++;
+                    soundManager.playCorrect();
+                    this.showFeedback("ถูกต้อง! 🎉", "correct");
+                } else {
+                    this.score = Math.max(0, this.score + GAME_CONFIG.wrongScore);
+                    this.wrongCount++;
+                    soundManager.playWrong();
+                    this.showFeedback("ยังไม่ถูก ลองใหม่ข้อต่อไป! ❌", "wrong");
+                }
+
+                this.updateHUD();
+                this.world.clearAnswerCubes();
+
+                // Delay before next question
+                setTimeout(() => {
+                    this.nextQuestion();
+                }, GAME_CONFIG.nextQuestionDelay);
+            }
+
+            showFeedback(msg, type) {
+                this.ui.feedbackOverlay.textContent = msg;
+                this.ui.feedbackOverlay.className = type;
+
+                setTimeout(() => {
+                    this.ui.feedbackOverlay.className = '';
+                }, 900);
+            }
+
+            endGame() {
+                this.state = GAME_STATES.GAME_OVER;
+                this.ui.progressBar.style.width = '100%';
+                soundManager.playGameOver();
+
+                // Save to Leaderboard
+                const rank = this.leaderboard.saveScore(this.playerName, this.score, this.correctCount, this.wrongCount);
+
+                // Populate Game Over Stats Modal
+                this.ui.endPlayerName.textContent = `ผู้เล่น: ${this.playerName}`;
+                this.ui.finalScore.textContent = `คะแนนรวม: ${this.score}`;
+                this.ui.statCorrect.textContent = this.correctCount;
+                this.ui.statWrong.textContent = this.wrongCount;
+                this.ui.statRank.textContent = rank ? `อันดับที่ #${rank}` : '-';
+
+                // Motivational Text based on performance
+                if (this.correctCount >= 18) {
+                    this.ui.motivationText.textContent = "🌟 ยอดเยี่ยมมาก! คุณคือ Math Runner ตัวจริง";
+                } else if (this.correctCount >= 12) {
+                    this.ui.motivationText.textContent = "👍 ทำได้ดีมาก ลองอีกครั้งเพื่อทำลายสถิติ!";
+                } else {
+                    this.ui.motivationText.textContent = "💪 ไม่เป็นไร ฝึกอีกนิด แล้วกลับมาวิ่งใหม่กัน!";
+                }
+
+                this.ui.gameOverScreen.classList.remove('hidden');
+            }
+
+            restartGame() {
+                soundManager.init();
+                this.ui.gameOverScreen.classList.add('hidden');
+                soundManager.playStart();
+                this.resetGameVariables();
+                this.state = GAME_STATES.PLAYING;
+                this.nextQuestion();
+            }
+
+            goToMainMenu() {
+                soundManager.init();
+                this.ui.gameOverScreen.classList.add('hidden');
+                this.renderLeaderboard();
+                this.ui.startScreen.classList.remove('hidden');
+                this.state = GAME_STATES.START_SCREEN;
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+
+                const delta = Math.min(this.clock.getDelta(), 0.1); // Cap delta to prevent teleports on tab switch
+
+                if (this.state === GAME_STATES.PLAYING) {
+                    this.world.update(delta, GAME_CONFIG.answerSpeed);
+                    this.checkCollisions();
+                } else {
+                    // Idle animation in menu or result screen
+                    this.world.update(delta, 0);
+                }
+
+                this.world.renderer.render(this.world.scene, this.world.camera);
+            }
+        }
+
+        // Initialize Game Application on Window Load
+        window.addEventListener('load', () => {
+            window.gameApp = new GameController();
+        });
+    </script>
+</body>
+</html>
